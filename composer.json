@@ -1,0 +1,24 @@
+{
+  "name": "ronmarasigan/lavalust",
+  "description": "Hotel Booking System (LavaLust fork)",
+  "type": "project",
+  "autoload": {
+    "classmap": [
+      "app/",
+      "scheme/",
+      "console/"
+    ]
+  },
+  "config": {
+    "optimize-autoloader": true
+  },
+  "require": {
+    
+    "phpmailer/phpmailer": "*",
+    "google/apiclient-services": "*",
+    "google/apiclient": "2.15",
+    "sabberworm/php-css-parser": "^9.1",
+    "phpseclib/phpseclib": "^3.0",
+    "firebase/php-jwt": "^6.10"
+  }
+}

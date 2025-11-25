@@ -262,58 +262,114 @@ class Email {
 	public function send()
 	{
 		if(( ! is_array($this->recipients) ) || (count($this->recipients) < 1)) {
-            return false;
-        }
+		    return false;
+		}
 
-        if($this->emailType == 'plain')
-        	$contype = 'Content-Type: text/plain; charset=ISO-8859-1';
-        else
-        	$contype = 'Content-Type: text/html; charset='.config_item('charset');
+		// If SMTP config is provided, prefer PHPMailer (supports auth/TLS)
+		$smtp_host = function_exists('config_item') ? config_item('smtp_host') : null;
+		if(!empty($smtp_host) && class_exists('\PHPMailer\\PHPMailer\\PHPMailer')) {
+		    $mail = new \PHPMailer\PHPMailer\PHPMailer(true);
+		    try {
+		        $mail->isSMTP();
+		        $mail->Host = $smtp_host;
+		        $mail->SMTPAuth = (bool)(function_exists('config_item') ? config_item('smtp_auth') : true);
+		        $mail->Username = function_exists('config_item') ? config_item('smtp_user') : '';
+		        $mail->Password = function_exists('config_item') ? config_item('smtp_pass') : '';
+		        $smtp_secure = function_exists('config_item') ? config_item('smtp_secure') : '';
+		        if(!empty($smtp_secure)) $mail->SMTPSecure = $smtp_secure;
+		        $mail->Port = function_exists('config_item') ? (int)config_item('smtp_port') : 587;
 
-        $bm = md5(uniqid(time()).'msg');
-        $bc = md5(uniqid(time()).'cont');
+		        $from = !empty($this->sender) ? $this->sender : (function_exists('config_item') ? config_item('smtp_from') : null);
+		        $fromName = !empty($this->sender_name) ? $this->sender_name : (function_exists('config_item') ? config_item('smtp_from_name') : '');
+		        if($from) {
+		            $mail->setFrom($from, $fromName);
+		        }
 
-        $out = "\r\n";
-        $headers = array();
-        $headers[] = 'MIME-Version: 1.0';
-        $headers[] = 'X-Mailer: PHP/'.phpversion();
-        $headers[] = 'Content-Type: multipart/related;boundary='.$bm;
-        $headers[] = 'Content-Transfer-Encoding: base64';
-        $headers[] = 'From: '.$this->sender_name.' <'.$this->sender.'>';
+		        foreach($this->recipients as $r) {
+		            $mail->addAddress($r);
+		        }
+
+		        if(!empty($this->reply_to)) {
+		            $mail->addReplyTo($this->reply_to);
+		        }
+
+		        $mail->Subject = $this->subject;
+		        if($this->emailType == 'html') {
+		            $mail->isHTML(true);
+		            $mail->Body = $this->emailContent;
+		            $mail->AltBody = strip_tags($this->emailContent);
+		        } else {
+		            $mail->Body = $this->emailContent;
+		        }
+
+		        foreach($this->attach_files as $f) {
+		            if(file_exists($f)) $mail->addAttachment($f);
+		        }
+
+		        return $mail->send();
+			} catch (\PHPMailer\PHPMailer\Exception $e) {
+				// Log error if available and fall back to mail()
+				$err = $e->getMessage();
+				if(function_exists('log_message')) {
+					log_message('error', 'PHPMailer error: ' . $err);
+				}
+				// Also write to runtime/email_errors.log for easier debugging
+				$logFile = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'runtime' . DIRECTORY_SEPARATOR . 'email_errors.log';
+				@file_put_contents($logFile, '['.date('Y-m-d H:i:s').'] PHPMailer error: '. $err . PHP_EOL, FILE_APPEND);
+				// fall-through to native mail()
+			}
+		}
+
+		// Fallback: use native mail(). Build simple headers and body
+		if($this->emailType == 'plain')
+		    $contype = 'Content-Type: text/plain; charset=ISO-8859-1';
+		else
+		    $contype = 'Content-Type: text/html; charset='. (function_exists('config_item') ? config_item('charset') : 'UTF-8');
+
+		$bm = md5(uniqid(time()).'msg');
+		$bc = md5(uniqid(time()).'cont');
+
+		$out = "\r\n";
+		$headers = array();
+		$headers[] = 'MIME-Version: 1.0';
+		$headers[] = 'X-Mailer: PHP/'.phpversion();
+		$headers[] = 'Content-Type: multipart/related;boundary='.$bm;
+		$headers[] = 'Content-Transfer-Encoding: base64';
+		$headers[] = 'From: '.$this->sender_name.' <'.$this->sender.'>';
 		$headers[] = 'Return-Path: '.$this->sender_name.' <'.$this->sender.'>';
-      	$headers[] = 'X-Priority: 3';
+		$headers[] = 'X-Priority: 3';
 
-        if($this->reply_to !== '') {
-            $headers[] = 'Reply-To: '.$this->reply_to;
-        } else {
-            $headers[] = 'Reply-To: '.$this->sender;
-        }
+		if($this->reply_to !== '') {
+		    $headers[] = 'Reply-To: '.$this->reply_to;
+		} else {
+		    $headers[] = 'Reply-To: '.$this->sender;
+		}
 
-      	$contents = $out.'--'.$bm.$out;
-        $contents .= 'Content-Type: multipart/alternative; boundary='.$bc.$out;
+		$contents = $out.'--'.$bm.$out;
+		$contents .= 'Content-Type: multipart/alternative; boundary='.$bc.$out;
 
-        if($this->emailContent !== '') {
-            $contents .= $out.'--'.$bc.$out;
-            $contents .= $contype.$out;
-            $contents .= $out.$this->emailContent.$out;
-        }
+		if($this->emailContent !== '') {
+		    $contents .= $out.'--'.$bc.$out;
+		    $contents .= $contype.$out;
+		    $contents .= $out.$this->emailContent.$out;
+		}
 
-        $contents .= $out.'--'.$bc.'--'.$out;
+		$contents .= $out.'--'.$bc.'--'.$out;
 
-        foreach($this->attach_files as $attach_file) {
-            $attachmentContent = $this->recreate_attachment($attach_file);
+		foreach($this->attach_files as $attach_file) {
+		    $attachmentContent = $this->recreate_attachment($attach_file);
 
-            if($attachmentContent !== false) {
-                $contents .= $out.'--'.$bm.$out;
-                $contents .= $attachmentContent;
-            }
-        }
+		    if($attachmentContent !== false) {
+		        $contents .= $out.'--'.$bm.$out;
+		        $contents .= $attachmentContent;
+		    }
+		}
 
-        $contents .= $out.'--'.$bm.'--'.$out;
+		$contents .= $out.'--'.$bm.'--'.$out;
 
 		$recipients = implode(',', $this->recipients);
 
-        return mail($recipients, $this->subject, $contents, implode($out, $headers), '-f'.$this->sender);
+		return mail($recipients, $this->subject, $contents, implode($out, $headers), '-f'.$this->sender);
 	}
 
 }

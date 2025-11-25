@@ -83,5 +83,9 @@ define('PUBLIC_DIR', $public_folder);
  * Setup done? Then Hurray!
  * ------------------------------------------------------
  */
+// Load Composer autoload if available (optional)
+if (file_exists(ROOT_DIR . 'vendor' . DIRECTORY_SEPARATOR . 'autoload.php')) {
+	require_once ROOT_DIR . 'vendor' . DIRECTORY_SEPARATOR . 'autoload.php';
+}
 require_once SYSTEM_DIR . 'kernel/LavaLust.php';
 ?>

@@ -44,3 +44,62 @@ defined('PREVENT_DIRECT_ACCESS') OR exit('No direct script access allowed');
 */
 
 $router->get('/', 'Welcome::index');
+$router->get('/rooms', 'RoomsController::index');
+$router->get('/rooms/list_only', 'RoomsController::list_only');
+$router->get('/rooms/view/{id}', 'RoomsController::view');
+$router->match('/bookings/create/{room_id}', 'BookingsController::create', ['GET', 'POST']);
+// Debug helper (localhost only)
+$router->get('/bookings/debug_insert', 'BookingsController::debug_insert');
+$router->match('/users/create', 'UsersController::create', ['GET', 'POST']);
+$router->match('/users/update/{id}', 'UsersController::update', ['GET', 'POST']);
+$router->get('/users/delete/{id}', 'UsersController::delete');
+
+$router->get('/home', 'Welcome::index');
+$router->match('/auth/login', 'AuthController::login', ['GET', 'POST']);
+$router->get('/auth/oauth/google', 'AuthController::oauth_google');
+$router->get('/auth/oauth/facebook', 'AuthController::oauth_facebook');
+$router->match('/auth/register', 'AuthController::register', ['GET', 'POST']);
+$router->get('/auth/logout', 'AuthController::logout');
+// Debug endpoints (local development only)
+$router->get('/debug/session', 'DebugController::session');
+$router->match('/debug/echo', 'DebugController::echo', ['GET','POST']);
+// admin panel
+$router->get('/admin', 'AdminController::index');
+$router->get('/admin/messages_ajax', 'AdminController::messages_ajax');
+// JSON-only admin API for conversation fetch
+$router->get('/admin/messages_api', 'AdminController::messages_api');
+$router->match('/admin/login', 'AdminController::login', ['GET', 'POST']);
+$router->get('/admin/logout', 'AdminController::logout');
+// admin subpages
+$router->get('/admin/users', 'AdminController::users');
+// admin user management
+$router->get('/admin/users/edit/{id}', 'AdminController::users_edit');
+$router->match('/admin/users/update/{id}', 'AdminController::users_update', ['POST']);
+$router->get('/admin/users/delete/{id}', 'AdminController::users_delete');
+// block/unblock user
+$router->get('/admin/users/block/{id}', 'AdminController::users_block');
+// verification requests (admin)
+$router->get('/admin/verification_requests', 'AdminController::verification_requests');
+$router->match('/admin/verification_approve/{id}', 'AdminController::verification_approve', ['GET','POST']);
+$router->match('/admin/verification_reject/{id}', 'AdminController::verification_reject', ['GET','POST']);
+$router->get('/admin/bookings', 'AdminController::bookings');
+// admin audit logs
+$router->get('/admin/audit', 'AdminController::audit');
+$router->match('/admin/bookings/update/{id}', 'AdminController::bookings_update', ['GET', 'POST']);
+// alias routes (singular) kept for backward-compatibility or alternate URLs
+$router->get('/admin/booking', 'AdminController::bookings');
+$router->match('/admin/booking/update/{id}', 'AdminController::bookings_update', ['GET', 'POST']);
+$router->match('/admin/rooms/add', 'AdminController::rooms_add', ['GET', 'POST']);
+$router->get('/admin/rooms', 'AdminController::rooms_list');
+// Backwards-compatible alias used by older links/sites
+$router->get('/admin/rooms_list', 'AdminController::rooms_list');
+$router->get('/admin/rooms/available', 'AdminController::rooms_available');
+$router->match('/admin/rooms/edit/{id}', 'AdminController::rooms_edit', ['GET', 'POST']);
+$router->match('/admin/rooms/update/{id}', 'AdminController::rooms_update', ['POST']);
+$router->get('/admin/rooms/delete/{id}', 'AdminController::rooms_delete');
+// toggle availability
+$router->get('/admin/rooms/toggle/{id}', 'AdminController::rooms_toggle');
+$router->get('/admin/analytics', 'AdminController::analytics');
+$router->match('/admin/messages', 'AdminController::messages', ['GET', 'POST']);
+// diagnostics
+$router->get('/diagnostics/db_health', 'DiagController::db_health');
